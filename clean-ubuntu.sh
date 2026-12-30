@@ -33,7 +33,10 @@ rm -f /etc/netplan/50-cloud-init.yaml
 rm -f /etc/ssh/ssh_host_* /etc/ssh/sshd_config.d/00-template.conf
 rm -f /root/.ssh/authorized_keys /root/.ssh/known_hosts
 
-# 6. Senha do root (e as cópias antigas dos arquivos de senha)
+# 6. Usuário padrão da imagem (criado se a VM ligou sem ciuser), senha do root
+#    e as cópias antigas dos arquivos de senha
+if id ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi
+rm -f /etc/sudoers.d/90-cloud-init-users   # o cloud-init recria no clone
 usermod -p '*' root
 rm -f /etc/passwd- /etc/shadow- /etc/group- /etc/gshadow-
 
@@ -56,6 +59,7 @@ rm -f /root/.bash_history /root/.viminfo /root/.lesshst
 [ ! -e /var/lib/cloud/instance ]
 [ -z "$(ls /etc/ssh/ssh_host_* 2>/dev/null || true)" ]
 [ "$(getent shadow root | cut -d: -f2)" = '*' ]
+[ -z "$(awk -F: '$3 >= 1000 && $3 < 65534' /etc/passwd)" ]
 
 fstrim -av || true
 sync
