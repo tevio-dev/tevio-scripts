@@ -1,5 +1,5 @@
 #!/bin/bash
-# clean-el.sh — limpa a VM AlmaLinux ou Rocky e desliga, pronta para virar template
+# clean-eol.sh — limpa a VM AlmaLinux ou Rocky e desliga, pronta para virar template
 # Rodar DENTRO da VM (8, 9 e 10), como root, pelo console.
 # Se qualquer etapa falhar, para e NÃO desliga.
 
@@ -41,6 +41,8 @@ systemctl stop systemd-random-seed.service
 rm -f /var/lib/systemd/random-seed /var/lib/systemd/credential.secret
 [ -L /var/lib/dbus/machine-id ] || rm -f /var/lib/dbus/machine-id
 truncate -s 0 /etc/machine-id
+# Identidade NVMe: o AlmaLinux 9/10 já vem com uma gravada na imagem
+rm -f /etc/nvme/hostnqn /etc/nvme/hostid
 
 # 6. Logs, temporários e histórico
 #    Para o rsyslog antes, senão ele continua escrevendo até desligar
@@ -64,6 +66,7 @@ rm -f /root/.bash_history /root/.viminfo /root/.lesshst
 # Identidades que não podem se repetir, caso a imagem um dia venha com elas
 [ ! -e /etc/iscsi/initiatorname.iscsi ]
 [ ! -e /etc/nvme/hostnqn ]
+[ ! -e /etc/nvme/hostid ]
 # Etiquetas do SELinux nos arquivos mexidos: errado aqui, o clone não aceita login
 MAL="$(restorecon -nv /etc/passwd /etc/shadow /etc/group /etc/gshadow /etc/machine-id)"
 if [ -n "$MAL" ]; then echo "$MAL"; false; fi
