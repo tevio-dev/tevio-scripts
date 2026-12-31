@@ -1,5 +1,5 @@
 #!/bin/bash
-# clean-eol.sh — limpa a VM AlmaLinux ou Rocky e desliga, pronta para virar template
+# clean-el.sh — limpa a VM AlmaLinux ou Rocky e desliga, pronta para virar template
 # Rodar DENTRO da VM (8, 9 e 10), como root, pelo console.
 # Se qualquer etapa falhar, para e NÃO desliga.
 
