@@ -12,6 +12,8 @@ case "$ID" in almalinux|rocky) ;; *) echo "ERRO: isto não é AlmaLinux nem Rock
 
 # 1. Pacotes (o kernel anterior fica, como reserva de boot)
 dnf clean all
+# O Rocky 9/10 vem com a etiqueta do SELinux errada na imagem de resgate
+restorecon /boot/initramfs-0-rescue-*.img 2>/dev/null || true
 
 # 2. cloud-init e rede temporária (ifcfg no 8, perfil do NetworkManager no 9/10)
 cloud-init clean --logs --seed
