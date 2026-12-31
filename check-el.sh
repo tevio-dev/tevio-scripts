@@ -1,17 +1,21 @@
 #!/bin/bash
-# check-el.sh — confere um CLONE do template AlmaLinux ou Rocky (8, 9 e 10)
+# check-el.sh — confere um CLONE do template AlmaLinux, Rocky ou Oracle Linux (8, 9 e 10)
 #
 # Rodar DENTRO do clone, como root, duas vezes: antes e depois de reiniciar.
 # Não deixa nada na VM. Sai com 0 se tudo passou e com 1 se algo falhou.
 
 [ "$(id -u)" = 0 ] || { echo "ERRO: rode como root"; exit 1; }
 . /etc/os-release
-case "$ID" in almalinux|rocky) ;; *) echo "ERRO: isto não é AlmaLinux nem Rocky"; exit 1 ;; esac
+case "$ID" in
+  almalinux|rocky) EPEL=epel-release; KERNEL=kernel-core ;;
+  ol) EPEL="oracle-epel-release-el${VERSION_ID%%.*}"; KERNEL=kernel-uek-core ;;
+  *) echo "ERRO: isto não é AlmaLinux, Rocky nem Oracle Linux"; exit 1 ;;
+esac
 export LC_ALL=C.UTF-8
 REDE="/etc/sysconfig/network-scripts /etc/NetworkManager/system-connections"
 
 # IPs que as VMs usaram antes de virar template (não podem aparecer no clone)
-IP_ANTIGO='31\.57\.1\.2(0[1-9]|1[0-3])([^0-9]|$)'
+IP_ANTIGO='31\.57\.1\.2(0[1-9]|1[0-6])([^0-9]|$)'
 
 PLACA="$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')"
 OK=0; TOTAL=0; FALHAS=()
@@ -32,7 +36,7 @@ for _ in $(seq 30); do timedatectl | grep -q "synchronized: yes" && break; sleep
 echo; echo "-- cloud-init e vendor"
 t "cloud-init terminou"            'cloud-init status | grep -q "status: done"'
 t "cloud-init sem erro"            'python3 -c "import json,sys; sys.exit(bool(json.load(open(\"/var/lib/cloud/data/result.json\"))[\"v1\"][\"errors\"]))"'
-t "pacotes do vendor"              'rpm -q epel-release qemu-guest-agent fail2ban-server nftables python3-systemd figlet'
+t "pacotes do vendor"              'rpm -q $EPEL qemu-guest-agent fail2ban-server nftables python3-systemd figlet'
 t "arquivos do vendor"             '[ -s /etc/ssh/sshd_config.d/00-template.conf ] && [ -s /etc/fail2ban/jail.d/00-template.local ]'
 t "só o MOTD da Tevio"             '[ -s /etc/profile.d/00-template.sh ] && [ ! -s /etc/motd ] && [ -z "$(ls /etc/motd.d 2>/dev/null)" ]'
 t "MOTD funciona"                  'SSH_TTY=teste bash -c ". /etc/profile.d/00-template.sh" | grep -q "Datacenter no Brasil"'
@@ -44,7 +48,7 @@ t "SELinux ligado"                 '[ "$(getenforce)" = Enforcing ] && grep -q "
 t "etiquetas do SELinux"           'x=$(restorecon -Rnv /etc/passwd /etc/shadow /etc/group /etc/gshadow /etc/machine-id /etc/ssh /usr/bin /usr/sbin /usr/lib/systemd /boot) && [ -z "$x" ]'
 t "guest agent"                    'systemctl is-active qemu-guest-agent'
 t "VirtIO RNG"                     'grep -q virtio /sys/class/misc/hw_random/rng_available'
-t "rodando o último kernel"        'rpm -q kernel-core --last | head -1 | grep -qF "kernel-core-$(uname -r) "'
+t "rodando o último kernel"        'rpm -q $KERNEL --last | head -1 | grep -qF "$KERNEL-$(uname -r) "'
 t "próximo boot no mesmo kernel"   '[ "$(grubby --default-kernel)" = "/boot/vmlinuz-$(uname -r)" ]'
 t "sem reboot pendente"            'dnf -q needs-restarting -r'
 
@@ -82,7 +86,7 @@ fail2ban-client set sshd unbanip 192.0.2.1 >/dev/null 2>&1; sleep 2
 t "fail2ban desbloqueia"           '! nft list ruleset | grep -q 192.0.2.1'
 
 echo; echo "-- limpeza do template"
-t "nome é o do clone"              '! hostname | grep -qE "^(almalinux|rocky)-[0-9]+$"'
+t "nome é o do clone"              '! hostname | grep -qE "^(almalinux|rocky|oracle)-[0-9]+$"'
 t "machine-id válido"              'grep -qE "^[0-9a-f]{32}$" /etc/machine-id'
 t "machine-id igual no dbus"       '[ ! -e /var/lib/dbus/machine-id ] || cmp /etc/machine-id /var/lib/dbus/machine-id'
 t "chaves SSH criadas no clone"    '[ "$(idade /etc/ssh/ssh_host_ed25519_key)" -ge -600 ] && [ "$(idade /etc/ssh/ssh_host_rsa_key)" -ge -600 ]'
