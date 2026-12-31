@@ -1,12 +1,6 @@
 # tevio-scripts
 
-Scripts para preparar e testar os templates de VM (cloud-init) no Proxmox.
-
-- `preinstall-*`: preparam a VM antes da limpeza (só documentados aqui).
-- `clean-*`: rodam na VM que vai virar template. **Apagam os acessos e desligam a VM.**
-- `check-*`: rodam no clone, antes e depois de reiniciar. Mostram `OK` ou `FALHA`.
-
-## Preparação (preinstall)
+## Preparação
 
 O que é feito na VM **antes** do `clean-*`. Os `preinstall-*` são só registro: não existem como arquivo no repositório.
 
@@ -118,7 +112,9 @@ find /etc/sysconfig/network-scripts -name 'ifcfg-*' ! -name ifcfg-lo -delete 2>/
 rm -f /etc/NetworkManager/system-connections/*.nmconnection
 ```
 
-## clean-ubuntu.sh
+## Limpeza
+
+### clean-ubuntu.sh
 
 Ubuntu 20.04, 22.04, 24.04 e 26.04.
 
@@ -132,7 +128,7 @@ Ubuntu 20.04, 22.04, 24.04 e 26.04.
 - Apaga logs e histórico
 - Confere tudo e desliga; se algo falhar, para e não desliga
 
-## clean-debian.sh
+### clean-debian.sh
 
 Debian 11, 12 e 13.
 
@@ -144,7 +140,7 @@ Debian 11, 12 e 13.
 - Apaga logs e histórico
 - Confere tudo e desliga; se algo falhar, para e não desliga
 
-## clean-el.sh
+### clean-el.sh
 
 AlmaLinux, Rocky e Oracle Linux 8, 9 e 10. Descobre sozinho em qual está.
 
@@ -158,7 +154,58 @@ AlmaLinux, Rocky e Oracle Linux 8, 9 e 10. Descobre sozinho em qual está.
 - Apaga logs, histórico e, no Oracle, os arquivos do instalador em `/root`
 - Confere tudo, inclusive o SELinux, e desliga; se algo falhar, para e não desliga
 
-## check-ubuntu.sh
+## Snippets
+
+Ficam no storage do Proxmox, não neste repositório. Rodam no primeiro boot da VM.
+
+### debian-base.yaml
+
+Ubuntu 20.04, 22.04, 24.04 e 26.04. Debian 11, 12 e 13.
+
+- Atualiza o sistema e reinicia se a atualização pedir
+- Instala `qemu-guest-agent`, `fail2ban`, `nftables`, `python3-systemd` e `figlet`
+- Libera o login do root por SSH com senha
+- Liga o guest agent
+- Liga o fail2ban no SSH, lendo os logs pelo systemd
+- Troca o MOTD pelo da Tevio: IP, CPU, memória, disco e tempo ligado
+- Apaga os outros avisos de login, inclusive o aviso legal do Ubuntu
+- Desliga as notícias do Ubuntu (`motd-news`)
+
+### el-base.yaml
+
+AlmaLinux e Rocky 8, 9 e 10.
+
+- Atualiza o sistema e reinicia se a atualização pedir
+- Instala `epel-release`, `qemu-guest-agent`, `nftables` e `python3-systemd`
+- Atualiza o EPEL e instala dele o `fail2ban-server` e o `figlet`
+- Libera o login do root por SSH com senha
+- No 8, faz o SSH ler a pasta `sshd_config.d`, que ele ignora por padrão
+- Confere a configuração do SSH antes de recarregar
+- Liga o guest agent
+- Liga o fail2ban no SSH, lendo os logs pelo systemd e bloqueando pelo nftables
+- Troca o MOTD pelo da Tevio: IP, CPU, memória, disco e tempo ligado (só em login por SSH)
+- Apaga os outros avisos de login
+
+### ol-base.yaml
+
+Oracle Linux 8, 9 e 10.
+
+- Atualiza o sistema e reinicia se a atualização pedir
+- Instala `qemu-guest-agent`, `nftables` e `python3-systemd`
+- Instala o EPEL da Oracle (`oracle-epel-release-el8`, `el9` ou `el10`)
+- Atualiza de novo, porque esse EPEL traz versões mais novas de pacotes que já vêm no sistema
+- Instala do EPEL o `fail2ban-server` e o `figlet`
+- Libera o login do root por SSH com senha
+- No 8, faz o SSH ler a pasta `sshd_config.d`, que ele ignora por padrão
+- Confere a configuração do SSH antes de recarregar
+- Liga o guest agent
+- Liga o fail2ban no SSH, lendo os logs pelo systemd e bloqueando pelo nftables
+- Troca o MOTD pelo da Tevio: IP, CPU, memória, disco e tempo ligado (só em login por SSH)
+- Apaga os outros avisos de login
+
+## Verificação
+
+### check-ubuntu.sh
 
 48 testes em um clone do Ubuntu:
 
@@ -170,7 +217,7 @@ AlmaLinux, Rocky e Oracle Linux 8, 9 e 10. Descobre sozinho em qual está.
 - **Acesso:** SSH do root com senha, nenhum usuário extra, fail2ban
 - **Limpeza:** machine-id, chaves SSH, iSCSI e snap novos; sem histórico nem IP antigo
 
-## check-debian.sh
+### check-debian.sh
 
 45 testes em um clone do Debian:
 
@@ -182,7 +229,7 @@ AlmaLinux, Rocky e Oracle Linux 8, 9 e 10. Descobre sozinho em qual está.
 - **Acesso:** SSH do root com senha, nenhum usuário extra, fail2ban
 - **Limpeza:** machine-id e chaves SSH novos; sem histórico nem IP antigo
 
-## check-el.sh
+### check-el.sh
 
 47 testes em um clone do AlmaLinux, Rocky ou Oracle Linux:
 
