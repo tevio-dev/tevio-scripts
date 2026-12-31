@@ -1,12 +1,16 @@
 #!/bin/bash
-# clean-el.sh — limpa a VM AlmaLinux ou Rocky e desliga, pronta para virar template
+# clean-el.sh — limpa a VM AlmaLinux, Rocky ou Oracle Linux e desliga, pronta para virar template
 # Rodar DENTRO da VM (8, 9 e 10), como root, pelo console.
 # Se qualquer etapa falhar, para e NÃO desliga.
 
 set -euo pipefail
 trap 'echo; echo "ERRO na linha $LINENO: a VM NÃO foi desligada"' ERR
 . /etc/os-release
-case "$ID" in almalinux|rocky) ;; *) echo "ERRO: isto não é AlmaLinux nem Rocky"; exit 1 ;; esac
+case "$ID" in
+  almalinux|rocky) USUARIO="$ID" ;;
+  ol) USUARIO=cloud-user ;;
+  *) echo "ERRO: isto não é AlmaLinux, Rocky nem Oracle Linux"; exit 1 ;;
+esac
 [ "$(id -u)" = 0 ] || { echo "ERRO: rode como root"; exit 1; }
 [ "$(getenforce)" = Enforcing ] || { echo "ERRO: o SELinux não está em Enforcing"; exit 1; }
 
@@ -32,7 +36,7 @@ rm -f /root/.ssh/authorized_keys /root/.ssh/known_hosts
 
 # 4. Usuário padrão da imagem (criado se a VM ligou sem ciuser), senha do root
 #    e as cópias antigas dos arquivos de senha
-if id "$ID" >/dev/null 2>&1; then userdel -r "$ID"; fi
+if id "$USUARIO" >/dev/null 2>&1; then userdel -r "$USUARIO"; fi
 rm -f /etc/sudoers.d/90-cloud-init-users   # o cloud-init recria no clone
 usermod -p '*' root
 rm -f /etc/passwd- /etc/shadow- /etc/group- /etc/gshadow- /etc/subuid- /etc/subgid-
@@ -54,6 +58,7 @@ rm -rf /var/log/journal/*
 find /var/log -type f -exec truncate -s 0 {} +
 rm -f /var/lib/lastlog/lastlog2.db /var/lib/wtmpdb/wtmp.db   # logins no formato novo
 rm -f /root/.bash_history /root/.viminfo /root/.lesshst
+rm -f /root/anaconda-ks.cfg /root/original-ks.cfg /root/ks-post.log   # instalação pela ISO (têm o IP)
 
 # 7. Confere antes de desligar
 [ ! -s /etc/machine-id ]
